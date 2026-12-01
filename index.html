@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Финмодель барбершопа</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  :root { --wrap-pad: var(--kimi-space-4); }
+  #app {
+    font-family: var(--kimi-font-sans);
+    padding-block-start: var(--wrap-pad);
+    padding-inline: var(--wrap-pad);
+    padding-block-end: var(--kimi-space-4);
+    width: 100%;
+    box-sizing: border-box;
+  }
+  button, input, select { font: inherit; }
+  svg text { font-family: var(--kimi-font-sans); }
+
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+  /* ---------- header ---------- */
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--kimi-space-3); margin-bottom: var(--kimi-space-4); }
+  .head h1 { font-size: 20px; font-weight: 500; margin: 0; letter-spacing: 0; }
+  .head .sub { font-size: 13px; color: var(--kimi-color-text-tertiary); width: 100%; margin-top: -4px; }
+
+  /* ---------- KPI ---------- */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: var(--kimi-space-3); margin-bottom: var(--kimi-space-4); }
+  .kpi { border: 1px solid var(--kimi-color-border); border-radius: var(--kimi-radius-panel); padding: var(--kimi-space-3); }
+  .kpi .lbl { font-size: 12px; color: var(--kimi-color-text-tertiary); margin-bottom: 2px; }
+  .kpi .val { font-size: 22px; font-weight: 500; line-height: 1.15; }
+  .kpi .val.pos { color: var(--kimi-color-positive); }
+  .kpi .val.neg { color: var(--kimi-color-danger); }
+  .kpi .hint { font-size: 11px; color: var(--kimi-color-text-quaternary); margin-top: 2px; }
+
+  /* ---------- layout ---------- */
+  .cols { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: var(--kimi-space-4); align-items: start; }
+  @media (max-width: 720px) { .cols { grid-template-columns: 1fr; } }
+
+  details.grp { border: 1px solid var(--kimi-color-border); border-radius: var(--kimi-radius-panel); margin-bottom: var(--kimi-space-3); overflow: hidden; }
+  details.grp summary { list-style: none; cursor: pointer; padding: 10px var(--kimi-space-3); font-size: 14px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+  details.grp summary::-webkit-details-marker { display: none; }
+  details.grp summary::after { content: ""; width: 8px; height: 8px; border-right: 1.5px solid var(--kimi-color-text-tertiary); border-bottom: 1.5px solid var(--kimi-color-text-tertiary); transform: rotate(45deg); transition: transform var(--t-fast) var(--ease-out); }
+  details.grp[open] summary::after { transform: rotate(-135deg); }
+  .grp-body { padding: 0 var(--kimi-space-3) var(--kimi-space-3); display: flex; flex-direction: column; gap: var(--kimi-space-3); }
+
+  label.fld { display: flex; flex-direction: column; gap: 4px; }
+  label.fld > span { font-size: 12px; color: var(--kimi-color-text-secondary); }
+  .fld-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--kimi-space-3); }
+  input.inp, select.sel {
+    width: 100%; box-sizing: border-box; border: 1px solid var(--kimi-color-border);
+    border-radius: var(--kimi-radius-input); padding: 7px 10px; font-size: 14px;
+    background: var(--kimi-color-surface); color: var(--kimi-color-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  input.inp:focus, select.sel:focus { outline: 2px solid var(--kimi-color-text-primary); outline-offset: -1px; }
+  .seg { display: flex; flex-wrap: wrap; gap: var(--kimi-space-2); margin-bottom: var(--kimi-space-4); }
+  .seg .kimi-chip { font-size: 13px; }
+
+  /* ---------- charts / tables ---------- */
+  .panel { border: 1px solid var(--kimi-color-border); border-radius: var(--kimi-radius-panel); padding: var(--kimi-space-3); margin-bottom: var(--kimi-space-4); }
+  .panel h2 { font-size: 14px; font-weight: 500; margin: 0 0 var(--kimi-space-2); }
+  .panel .note { font-size: 12px; color: var(--kimi-color-text-tertiary); margin-top: var(--kimi-space-2); }
+
+  table.cmp { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.cmp th, table.cmp td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--kimi-color-border); }
+  table.cmp th:first-child, table.cmp td:first-child { text-align: left; }
+  table.cmp thead th { font-weight: 500; color: var(--kimi-color-text-secondary); font-size: 12px; }
+  table.cmp tr.tot td { font-weight: 500; border-top: 1px solid var(--kimi-color-text-quaternary); }
+  table.cmp td.pos { color: var(--kimi-color-positive); }
+  table.cmp td.neg { color: var(--kimi-color-danger); }
+  .best { background: color-mix(in srgb, var(--kimi-color-positive) 10%, transparent); border-radius: 4px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: var(--kimi-space-2) var(--kimi-space-3); font-size: 12px; color: var(--kimi-color-text-secondary); margin-top: var(--kimi-space-2); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  .model-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--kimi-space-3); width: 100%; }
+  @media (max-width: 720px) { .model-cards { grid-template-columns: 1fr; } }
+  .model-card {
+    border: 1px solid var(--kimi-color-border); border-radius: var(--kimi-radius-panel);
+    padding: var(--kimi-space-3) var(--kimi-space-4); cursor: pointer; text-align: left;
+    background: var(--kimi-color-surface); transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
+    font-family: var(--kimi-font-sans);
+  }
+  .model-card:hover { background: var(--kimi-color-surface-muted); }
+  .model-card.is-selected { border: 2px solid var(--kimi-color-text-primary); padding: calc(var(--kimi-space-3) - 1px) calc(var(--kimi-space-4) - 1px); }
+  .model-card .mc-name { font-size: 13px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .model-card .mc-profit { font-size: 26px; font-weight: 500; line-height: 1.15; margin-top: 2px; }
+  .model-card .mc-profit.pos { color: var(--kimi-color-positive); }
+  .model-card .mc-profit.neg { color: var(--kimi-color-danger); }
+  .model-card .mc-meta { font-size: 12px; color: var(--kimi-color-text-tertiary); margin-top: 2px; }
+  .mc-badge { font-size: 11px; font-weight: 400; padding: 2px 8px; border-radius: var(--kimi-radius-full);
+    background: color-mix(in srgb, var(--kimi-color-positive) 12%, transparent); color: var(--kimi-color-positive); white-space: nowrap; }
+  .mc-badge.loss { background: color-mix(in srgb, var(--kimi-color-danger) 12%, transparent); color: var(--kimi-color-danger); }
+
+  .scen-mini { width: 100%; }
+  .scen-mini table { width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid var(--kimi-color-border); border-radius: var(--kimi-radius-panel); }
+  .scen-mini th, .scen-mini td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--kimi-color-border); }
+  .scen-mini th:first-child, .scen-mini td:first-child { text-align: left; }
+  .scen-mini thead th { font-weight: 500; font-size: 12px; color: var(--kimi-color-text-secondary); background: var(--kimi-color-surface-muted); }
+  .scen-mini thead th:first-child { border-top-left-radius: var(--kimi-radius-panel); }
+  .scen-mini thead th:last-child { border-top-right-radius: var(--kimi-radius-panel); }
+  .scen-mini td.pos { color: var(--kimi-color-positive); }
+  .scen-mini td.neg { color: var(--kimi-color-danger); }
+  .scen-mini td.best { background: color-mix(in srgb, var(--kimi-color-positive) 10%, transparent); font-weight: 500; }
+  .scen-mini .sm-cap { font-size: 11px; color: var(--kimi-color-text-quaternary); font-weight: 400; }
+
+  .gen-row { display: flex; flex-wrap: wrap; gap: var(--kimi-space-2); width: 100%; }
+  .model-note { font-size: 12px; color: var(--kimi-color-text-tertiary); border-left: 3px solid var(--kimi-color-border); padding-left: var(--kimi-space-3); margin-bottom: var(--kimi-space-3); }
+
+  /* ---------- responsive charts & mobile ---------- */
+  #app svg[width="100%"] { display: block; width: 100%; max-width: 640px; height: auto; margin-inline: auto; }
+  #donut { display: block; margin-inline: auto; }
+  .panel { overflow-x: auto; }
+  @media (max-width: 720px) {
+    .fld-row { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .scen-mini { overflow-x: auto; }
+    #app { padding-inline: var(--kimi-space-3); }
+    .gen-row > * { flex: 1 1 42%; }
+  }
+</style>
+<style id="standalone-fallback">
+/* Kimi design tokens + host-provided classes, inlined for standalone use */
+:root{
+  --kimi-color-surface:#1c2128; --kimi-color-surface-muted:#161b22;
+  --kimi-color-border:#2d333b; --kimi-color-text-primary:#e6edf3;
+  --kimi-color-text-secondary:#aab4bf; --kimi-color-text-tertiary:#7d8590;
+  --kimi-color-text-quaternary:#6e7681; --kimi-color-positive:#3fb950;
+  --kimi-color-danger:#f85149; --kimi-color-warning:#e8a13a;
+  --kimi-chart-1:#4c8dff; --kimi-chart-2:#f85149; --kimi-chart-3:#3fb950;
+  --kimi-chart-4:#e8a13a; --kimi-chart-5:#b78bff;
+  --kimi-font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --kimi-radius-panel:12px; --kimi-radius-input:8px; --kimi-radius-full:999px;
+  --kimi-space-2:8px; --kimi-space-3:12px; --kimi-space-4:16px;
+  --ease-out:cubic-bezier(.16,1,.3,1); --t-fast:160ms;
+}
+html,body{background:#0d1117 !important;color:var(--kimi-color-text-primary);}
+body{font-family:var(--kimi-font-sans);}
+.kimi-row{display:flex;gap:var(--kimi-space-3);align-items:center;flex-wrap:wrap;}
+.kimi-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:7px 14px;border-radius:var(--kimi-radius-input);border:1px solid transparent;
+  background:var(--kimi-color-text-primary);color:#0d1117;font:inherit;font-weight:600;
+  cursor:pointer;transition:opacity var(--t-fast) var(--ease-out);}
+.kimi-button:hover{opacity:.85;}
+.kimi-button--secondary{background:var(--kimi-color-surface);color:var(--kimi-color-text-primary);
+  border-color:var(--kimi-color-border);}
+input,select{background:var(--kimi-color-surface);color:var(--kimi-color-text-primary);
+  border:1px solid var(--kimi-color-border);border-radius:var(--kimi-radius-input);padding:6px 10px;font:inherit;}
+input:focus,select:focus{outline:2px solid #4c8dff;outline-offset:0;}
+details>summary{cursor:pointer;color:var(--kimi-color-text-secondary);}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="head">
+    <h1>Финмодель барбершопа — Старый Оскол</h1>
+    <div class="model-cards" id="modelCards" role="tablist" aria-label="Модель оплаты мастеров"></div>
+      <div class="scen-mini" id="scenMini"></div>
+    <div class="gen-row" id="genRow"></div>
+    <div class="sub">Все цифры — в месяц, ₽. Нажмите на карточку модели, чтобы увидеть её детали ниже. Кнопки генератора подставляют разные сценарии загрузки и чека.</div>
+    <div class="sub" id="warnLine" style="display:none; color:var(--kimi-color-danger);"></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="model-note" id="modelNote"></div>
+
+  <div class="cols">
+    <div id="inputs"></div>
+    <div>
+      <div class="panel">
+        <h2>Доходы и расходы — сравнение моделей</h2>
+        <svg id="barsChart" width="100%" viewBox="0 0 560 210" role="img" aria-label="График доходов, расходов и прибыли по моделям"></svg>
+        <div class="legend" id="barsLegend"></div>
+      </div>
+      <div class="panel">
+        <h2>Структура расходов — <span id="donutTitle"></span></h2>
+        <div style="display:flex; gap:var(--kimi-space-4); align-items:center; flex-wrap:wrap;">
+          <svg id="donut" width="170" height="170" viewBox="0 0 170 170" role="img" aria-label="Круговая диаграмма расходов"></svg>
+          <div class="legend" id="donutLegend" style="flex:1; min-width:180px;"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Генератор сценариев — 1 000 случайных прогонов</h2>
+        <div class="note" style="margin:0 0 var(--kimi-space-2);">Чек и загрузка берутся случайно из диапазонов в блоке «Генератор сценариев». Гистограмма — распределение прибыли по прогонам.</div>
+        <svg id="mcHist" width="100%" viewBox="0 0 560 220" role="img" aria-label="Гистограмма распределения прибыли по моделям"></svg>
+        <div class="legend" id="mcHistLegend" style="margin-bottom:var(--kimi-space-2);"></div>
+        <div style="overflow-x:auto;">
+        <table class="cmp" id="mcTable"></table>
+        </div>
+        <div class="note" id="mcNote"></div>
+      </div>
+      <div class="panel">
+        <h2>Средние значения — Старый Оскол (~222 тыс. жителей)</h2>
+        <table class="cmp" id="benchTable"></table>
+        <div class="kimi-row" style="margin-top:var(--kimi-space-3);">
+          <button class="kimi-button kimi-button--secondary" id="benchApply" style="font-size:13px;">Применить средние к модели (4 клиента/кресло, чек 1 200 ₽)</button>
+        </div>
+        <div class="note">Ориентиры по открытым данным рынка РФ 2025–2026: средний чек барбершопа 1 762 ₽ (Эвотор/ЮKassa), в регионах на ~30–40% ниже; норматив 1 барбершоп на 50 тыс. жителей, заполненность рынка ~15%; доля мужчин, посещающих барбершопы, ~10%; возвращаемость 20–25% считается хорошей; зарплатный ориентир барбера ~85 тыс. ₽.</div>
+      </div>
+      <div class="panel">
+        <h2>Три сценария развития</h2>
+        <div class="note" style="margin:0 0 var(--kimi-space-2);">Сценарии считаются от текущих параметров слева: пессимистичный — загрузка −40% и чек −15%, оптимальный — текущие значения, позитивный — загрузка +40% и чек +15%. Меняйте поля — таблица пересчитается.</div>
+        <div style="overflow-x:auto;">
+        <table class="cmp" id="scenTable"></table>
+        </div>
+        <div class="note" id="scenNote"></div>
+      </div>
+      <div class="panel">
+        <h2>Инвестиции на открытие — что нужно</h2>
+        <div class="note" style="margin:0 0 var(--kimi-space-2);">Смета по группе «Стартовые вложения» слева. Распределение финансирования — собственные средства и кредит с аннуитетным платежом.</div>
+        <svg id="fundBar" width="100%" viewBox="0 0 560 66" role="img" aria-label="Распределение финансирования"></svg>
+        <svg id="investBars" width="100%" viewBox="0 0 560 200" role="img" aria-label="Смета вложений по статьям" style="margin-top:var(--kimi-space-2);"></svg>
+        <div class="note" id="investNote"></div>
+      </div>
+      <div class="panel">
+        <h2>Окупаемость стартовых вложений</h2>
+        <div class="note" style="margin:0 0 var(--kimi-space-2);">Вложения считаются по группе «Стартовые вложения» слева: ремонт × площадь + оборудование × кресла + прочее. Срок окупаемости — в месяцах при текущих параметрах и по сценариям.</div>
+        <div class="kpis" id="investKpis" style="margin-bottom:var(--kimi-space-3);"></div>
+        <h2 style="font-size:13px; margin:0 0 var(--kimi-space-2);">Кривая окупаемости — <span id="payCurveTitle"></span></h2>
+        <svg id="payCurve" width="100%" viewBox="0 0 560 244" role="img" aria-label="Кривая накопленной прибыли и окупаемости"></svg>
+        <div class="legend" id="payCurveLegend"></div>
+        <div style="overflow-x:auto; margin-top:var(--kimi-space-3);">
+        <table class="cmp" id="paybackTable"></table>
+        </div>
+        <div class="note" id="paybackNote"></div>
+      </div>
+      <div class="panel">
+        <h2>Штатное расписание и заработок сотрудников</h2>
+        <div class="note" style="margin:0 0 var(--kimi-space-2);">Заработок мастера считается на одного человека: выручка его клиентов минус платежи салону (или плюс гарантия в гибриде). Дни в месяц — по графику смен.</div>
+        <div style="overflow-x:auto;">
+        <table class="cmp" id="staffTable"></table>
+        </div>
+        <div class="note" id="staffNote"></div>
+      </div>
+      <div class="panel">
+        <h2>Сравнение моделей оплаты мастеров</h2>
+        <div style="overflow-x:auto;">
+        <table class="cmp" id="cmpTable"></table>
+        </div>
+        <div class="note" id="cmpNote"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var fmt = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+  function money(n){ return (n<0 ? '−' : '') + fmt.format(Math.round(Math.abs(n))); }
+  function pct(n){ return (n*100).toFixed(1).replace('.', ',') + '%'; }
+
+  /* ---------------- model definitions ---------------- */
+  var MODELS = [
+    { key:'rent',   name:'Аренда кресел', short:'Аренда',
+      desc:'Мастера — самозанятые арендаторы: платят фикс за кресло плюс сервисный сбор (%) от своей выручки — салон берёт его за администраторов, запись и поток клиентов. Выручка проходит через кассу салона и переводится мастерам по безналу, поэтому важен режим УСН «доходы−расходы»: при УСН 6% налог платится и с чужих денег. Кресла считаются рабочими местами: 12 мастеров = 2 смены на 6 креслах.' },
+    { key:'pct',    name:'Процент от выручки', short:'Процент',
+      desc:'Мастера на проценте от выручки (типично 40–50%). Фонд оплаты растёт и падает вместе с загрузкой — нет риска платить за простой, но при пустых днях мастера уходят.' },
+    { key:'hybrid', name:'Гибрид: фикс за простой + %', short:'Гибрид',
+      desc:'Гарантированная ставка за выход (за простой) плюс меньший процент. Держит мастеров в низкий сезон и дешевле чистого процента при высокой загрузке — но фикс платится всегда.' }
+  ];
+
+  /* ---------------- inputs ---------------- */
+  var FIELDS = [
+    { grp:'Загрузка и выручка', items:[
+      { id:'chairs',   label:'Кресел (мастеров)',       v:6,     min:1, step:1 },
+      { id:'masters',  label:'Мастеров всего (со сменами)', v:12, min:1, step:1,
+        hint:'ограничивает загрузку: мастеров меньше кресел — работают только занятые кресла' },
+      { id:'shift',    label:'График смен', type:'select', v:'2/2', opts:[
+        { val:'2/2', txt:'2/2 — два дня через два' },
+        { val:'5/2', txt:'5/2 — пять дней через два' },
+        { val:'1/1', txt:'1/1 — день через день' },
+        { val:'all', txt:'Каждый день' }
+      ]},
+      { id:'openH',    label:'Открытие (час)',          v:10, min:0, max:23, step:1 },
+      { id:'closeH',   label:'Закрытие (час)',          v:22, min:1, max:24, step:1 },
+      { id:'days',     label:'Рабочих дней в месяц',    v:30,    min:1, max:31, step:1 },
+      { id:'perDay',   label:'Клиентов на кресло в день', v:6,   min:0, step:0.5 },
+      { id:'check',    label:'Средний чек, ₽',          v:1200,  min:0, step:50 },
+      { id:'extraRev', label:'Доп. продажи (косметика, уход), ₽/мес', v:25000, min:0, step:1000 }
+    ]},
+    { grp:'Помещение', items:[
+      { id:'rent',     label:'Аренда помещения, ₽/мес', v:150000, min:0, step:5000 },
+      { id:'utilities',label:'Коммунальные платежи, ₽/мес', v:25000, min:0, step:1000 },
+      { id:'maint',    label:'Обслуживание: уборка, ремонт, амортизация, ₽/мес', v:20000, min:0, step:1000 }
+    ]},
+    { grp:'Расходники и сервис', items:[
+      { id:'consClient', label:'Расходники на клиента, ₽', v:120, min:0, step:5 },
+      { id:'marketing',  label:'Маркетинг и реклама, ₽/мес', v:30000, min:0, step:5000 },
+      { id:'other',      label:'Прочее: банк, софт, страховка, связь, ₽/мес', v:15000, min:0, step:1000 }
+    ]},
+    { grp:'Оплата мастеров — параметры моделей', items:[
+      { id:'chairRent', label:'Аренда кресла, ₽/кресло/мес', v:30000, min:0, step:1000 },
+      { id:'servPct',   label:'Сервисный сбор с аренды, % от выручки', v:5, min:0, max:30, step:0.5 },
+      { id:'pctRate',   label:'Процент мастеру от выручки, %', v:45, min:0, max:90, step:1 },
+      { id:'idleRate',  label:'Гибрид: ставка за выход (за простой), ₽/день', v:1500, min:0, step:100 },
+      { id:'hybPct',    label:'Гибрид: процент от выручки, %', v:30, min:0, max:90, step:1 }
+    ]},
+    { grp:'Административный персонал', items:[
+      { id:'admins',    label:'Администраторов (смены)', v:2, min:0, step:1 },
+      { id:'adminSal',  label:'Оклад администратора, ₽/мес на ставку', v:60000, min:0, step:5000 },
+      { id:'adminPct',  label:'Бонус администратору, % от выручки', v:1, min:0, max:10, step:0.5 },
+      { id:'mgrSal',    label:'Оклад управляющего, ₽/мес', v:80000, min:0, step:5000 },
+      { id:'mgrPct',    label:'Бонус управляющего, % от прибыли', v:3, min:0, max:20, step:0.5 },
+      { id:'seniorCnt', label:'Старших мастеров', v:1, min:0, step:1 },
+      { id:'seniorBonus',label:'Надбавка старшему мастеру, ₽/мес', v:15000, min:0, step:1000 }
+    ]},
+    { grp:'Генератор сценариев (диапазоны)', items:[
+      { id:'checkMin', label:'Средний чек: мин, ₽', v:1000, min:0, step:50 },
+      { id:'checkMax', label:'Средний чек: макс, ₽', v:1500, min:0, step:50 },
+      { id:'loadMin',  label:'Клиентов на кресло в день: мин', v:3, min:0, max:20, step:0.5 },
+      { id:'loadMax',  label:'Клиентов на кресло в день: макс', v:7, min:0, max:20, step:0.5 }
+    ]},
+    { grp:'Стартовые вложения (разовые)', items:[
+      { id:'designFee', label:'Проект и дизайн-проект, ₽', v:150000, min:0, step:5000 },
+      { id:'renovPerM', label:'Ремонт и отделка, ₽/м²', v:12000, min:0, step:500 },
+      { id:'area',      label:'Площадь, м²', v:100, min:0, step:5 },
+      { id:'equipChair',label:'Оборудование на кресло, ₽', v:250000, min:0, step:10000 },
+      { id:'furniture', label:'Мебель: ресепшн, зона ожидания, ₽', v:200000, min:0, step:10000 },
+      { id:'itCost',    label:'IT: касса, CRM, камеры, ₽', v:100000, min:0, step:5000 },
+      { id:'investOther',label:'Прочее: регистрация, разрешения, запуск, ₽', v:200000, min:0, step:10000 },
+      { id:'signPct',   label:'Собственные средства, %', v:100, min:0, max:100, step:5 },
+      { id:'loanRate',  label:'Ставка по кредиту, % годовых', v:18, min:0, max:40, step:0.5 },
+      { id:'loanMonths',label:'Срок кредита, мес.', v:36, min:6, max:84, step:6 }
+    ]},
+    { grp:'Налогообложение', items:[
+      { id:'tax', label:'Режим налога', type:'select', v:'usn15', opts:[
+        { val:'usn6',  txt:'УСН 6% с выручки' },
+        { val:'usn15', txt:'УСН 15% доходы−расходы (мин. 1% с выручки)' },
+        { val:'npd',   txt:'НПД 4% с платежей физлиц' },
+        { val:'none',  txt:'Без налога (не применимо)' }
+      ]}
+    ]}
+  ];
+
+  var state = {};
+  FIELDS.forEach(function(g){ g.items.forEach(function(f){ state[f.id] = f.v; }); });
+
+  var currentModel = 0;
+
+  /* restore saved input */
+  try {
+    if (window.DaimonWidget && window.DaimonWidget.inputState && window.DaimonWidget.inputState.currentInput) {
+      var saved = window.DaimonWidget.inputState.currentInput;
+      Object.keys(saved).forEach(function(k){ if (k in state) state[k] = saved[k]; });
+      if (typeof saved.__model === 'number' && saved.__model >= 0 && saved.__model < MODELS.length) {
+        currentModel = saved.__model;
+      }
+    }
+  } catch(e){}
+
+  /* ---------------- compute ---------------- */
+  var SHIFT_FACTOR = { '2/2': 0.5, '5/2': 5/7, '1/1': 0.5, 'all': 1 };
+  function compute(s){
+    /* мастера на смене сегодня; занятые кресла = минимум из кресел и мастеров на смене */
+    var onDuty = s.masters * (SHIFT_FACTOR[s.shift] != null ? SHIFT_FACTOR[s.shift] : 0.5);
+    var effChairs = Math.max(1, Math.min(s.chairs, Math.floor(onDuty)));
+    /* вместимость кресла за день по режиму работы */
+    var hours = Math.max(0, s.closeH - s.openH);
+    var capacity = hours; /* 1 клиент ≈ 1 час со сменой места и уборкой */
+    var clients = effChairs * s.days * Math.min(s.perDay, capacity);
+    var coreRev = clients * s.check;
+    var rev = coreRev + s.extraRev;
+
+    var cons = clients * s.consClient;
+    /* мастер платит салону аренду кресла + сервисный сбор, остальное забирает себе */
+    var staffRent  = Math.max(0, coreRev * (1 - s.servPct / 100) - effChairs * s.chairRent);
+    var staffPct   = coreRev * s.pctRate / 100;
+    var staffHyb   = effChairs * s.days * s.idleRate + coreRev * s.hybPct / 100;
+    var admin = s.admins * s.adminSal + rev * s.adminPct / 100;
+
+    var fixedNoTax = s.rent + s.utilities + s.maint + s.marketing + s.other + admin
+                   + s.mgrSal + s.seniorCnt * s.seniorBonus;
+
+    function taxFor(profitBeforeTax){
+      if (s.tax === 'usn6')  return rev * 0.06;
+      if (s.tax === 'usn15') return Math.max(rev * 0.01, Math.max(0, profitBeforeTax) * 0.15);
+      if (s.tax === 'npd')   return rev * 0.04;
+      return 0;
+    }
+
+    var models = MODELS.map(function(m, i){
+      var staff = [staffRent, staffPct, staffHyb][i];
+      var costNoTax = staff + cons + fixedNoTax;
+      var tax = taxFor(rev - costNoTax);
+      var total = costNoTax + tax;
+      var profitBeforeMgr = rev - total;
+      /* бонус управляющего — процент от прибыли */
+      var mgrBonus = Math.max(0, profitBeforeMgr) * s.mgrPct / 100;
+      var mgrTotal = s.mgrSal + mgrBonus;
+      var totalWithMgr = total + mgrBonus;
+      var profit = profitBeforeMgr - mgrBonus;
+      var margin = rev > 0 ? profit / rev : 0;
+      /* break-even in clients: fixed costs / contribution per client */
+      var taxRate = (s.tax==='usn6') ? 0.06 : (s.tax==='npd') ? 0.04 : 0;
+      var contrib, cfix;
+      if (m.key === 'rent'){
+        /* салону с клиента — только сервисный сбор; аренда кресел и допродажи идут на покрытие фикса */
+        contrib = s.check * s.servPct / 100 - s.consClient - taxRate * s.check;
+        cfix = fixedNoTax - effChairs * s.chairRent - s.extraRev * (1 - taxRate);
+      } else {
+        var varRate = [s.pctRate, s.hybPct][i - 1] / 100;
+        contrib = s.check - (s.consClient + varRate * s.check + taxRate * s.check);
+        cfix = [0, effChairs * s.days * s.idleRate][i - 1] + fixedNoTax;
+      }
+      var beClients = contrib > 0 ? Math.max(0, cfix) / contrib : Infinity;
+      var beDays = effChairs * s.perDay > 0 ? beClients / (effChairs * s.perDay) : Infinity;
+      return { key:m.key, name:m.name, short:m.short, staff:staff, cons:cons, admin:admin, mgr:mgrTotal,
+               rent:s.rent, utilities:s.utilities, maint:s.maint, marketing:s.marketing,
+               other:s.other, tax:tax, total:totalWithMgr, profit:profit, margin:margin,
+               beClients:beClients, beDays:beDays,
+               parts:[['ФОТ мастеров',staff],['Администраторы',admin],['Управляющий',mgrTotal],
+                      ['Надбавки старшим',s.seniorCnt*s.seniorBonus],['Расходники',cons],['Аренда',s.rent],
+                      ['Коммуналка',s.utilities],['Обслуживание',s.maint],
+                      ['Маркетинг',s.marketing],['Прочее',s.other],['Налоги',tax]] };
+    });
+
+    return { clients:clients, coreRev:coreRev, rev:rev, models:models };
+  }
+
+  /* ---------------- Monte Carlo ---------------- */
+  function mcSample(s, perDay, check){
+    var st = Object.assign({}, s, { perDay: perDay, check: check });
+    return compute(st);
+  }
+
+  function monteCarlo(s){
+    var N = 1000;
+    var stats = MODELS.map(function(){ return { profits: [], wins: 0 }; });
+    var loC = Math.min(s.checkMin, s.checkMax), hiC = Math.max(s.checkMin, s.checkMax);
+    var loL = Math.min(s.loadMin, s.loadMax),  hiL = Math.max(s.loadMin, s.loadMax);
+    for (var i = 0; i < N; i++){
+      var check = loC + Math.random() * (hiC - loC);
+      var perDay = loL + Math.random() * (hiL - loL);
+      var r = mcSample(s, perDay, check);
+      var best = 0;
+      r.models.forEach(function(m, mi){
+        stats[mi].profits.push(m.profit);
+        if (m.profit > r.models[best].profit) best = mi;
+      });
+      stats[best].wins++;
+    }
+    return stats.map(function(st){
+      var p = st.profits.slice().sort(function(a,b){ return a-b; });
+      var mean = p.reduce(function(a,b){ return a+b; }, 0) / N;
+      var losses = p.filter(function(x){ return x < 0; }).length;
+      return { mean: mean, median: p[Math.floor(N/2)], p5: p[Math.floor(N*0.05)], p95: p[Math.floor(N*0.95)],
+               pLoss: losses / N, winRate: st.wins / N, profits: p };
+    });
+  }
+
+  /* ---------------- render: inputs ---------------- */
+  var fieldEls = {};
+  var inputsEl = document.getElementById('inputs');
+  FIELDS.forEach(function(g){
+    var d = document.createElement('details');
+    d.className = 'grp';
+    d.open = true;
+    var sum = document.createElement('summary');
+    sum.textContent = g.grp;
+    d.appendChild(sum);
+    var body = document.createElement('div');
+    body.className = 'grp-body';
+    g.items.forEach(function(f){
+      var lab = document.createElement('label');
+      lab.className = 'fld';
+      var sp = document.createElement('span');
+      sp.textContent = f.label;
+      lab.appendChild(sp);
+      if (f.hint) {
+        var hn = document.createElement('span');
+        hn.style.fontSize = '11px';
+        hn.style.color = 'var(--kimi-color-text-quaternary)';
+        hn.textContent = f.hint;
+        lab.appendChild(hn);
+      }
+      var inp;
+      if (f.type === 'select') {
+        inp = document.createElement('select');
+        inp.className = 'sel';
+        f.opts.forEach(function(o){
+          var op = document.createElement('option');
+          op.value = o.val; op.textContent = o.txt;
+          inp.appendChild(op);
+        });
+        inp.value = state[f.id];
+        inp.addEventListener('change', function(){ state[f.id] = inp.value; save(); render(); });
+      } else {
+        inp = document.createElement('input');
+        inp.className = 'inp';
+        inp.type = 'number'; inp.min = f.min; inp.step = f.step;
+        if (f.max != null) inp.max = f.max;
+        inp.value = state[f.id];
+        inp.addEventListener('input', function(){
+          var val = parseFloat(inp.value);
+          if (!isNaN(val)) { state[f.id] = val; save(); render(); }
+        });
+      }
+      lab.appendChild(inp);
+      fieldEls[f.id] = inp;
+      body.appendChild(lab);
+    });
+    d.appendChild(body);
+    inputsEl.appendChild(d);
+  });
+
+  function save(){
+    try { if (window.DaimonWidget && window.DaimonWidget.saveInput) window.DaimonWidget.saveInput(Object.assign({}, state, {__model: currentModel})); } catch(e){}
+  }
+
+  /* ---------------- render: model cards ---------------- */
+  var cardsEl = document.getElementById('modelCards');
+  var cardEls = MODELS.map(function(m, i){
+    var b = document.createElement('button');
+    b.className = 'model-card';
+    b.setAttribute('role','tab');
+    b.addEventListener('click', function(){ currentModel = i; save(); render(); });
+    cardsEl.appendChild(b);
+    return b;
+  });
+
+  function renderModelCards(r){
+    var inv = investment(state);
+    var best = 0;
+    r.models.forEach(function(m, i){ if (m.profit > r.models[best].profit) best = i; });
+    r.models.forEach(function(m, i){
+      var payback = m.profit > 0 ? (inv/m.profit).toFixed(1).replace('.', ',') + ' мес.' : 'не окупится';
+      var c = cardEls[i];
+      c.classList.toggle('is-selected', i === currentModel);
+      c.setAttribute('aria-selected', i === currentModel ? 'true' : 'false');
+      var badge = m.profit > 0
+        ? (i === best ? '<span class="mc-badge">выгоднее всех</span>' : '')
+        : '<span class="mc-badge loss">убыток</span>';
+      c.innerHTML =
+        '<div class="mc-name"><span>' + m.name + '</span>' + badge + '</div>' +
+        '<div class="mc-profit num ' + (m.profit >= 0 ? 'pos' : 'neg') + '">' + money(m.profit) + ' ₽<span style="font-size:13px; color:var(--kimi-color-text-tertiary); font-weight:400;">/мес</span></div>' +
+        '<div class="mc-meta">окупаемость ' + payback + ' · маржа ' + pct(m.margin) + '</div>';
+    });
+
+    /* mini matrix: models x scenarios */
+    var res = SCENARIOS.map(function(sc){
+      return { sc: sc, models: compute(Object.assign({}, state, { perDay: sc.perDay, check: sc.check })).models };
+    });
+    var all = [];
+    res.forEach(function(x){ x.models.forEach(function(m){ all.push(m.profit); }); });
+    var maxProfit = Math.max.apply(null, all);
+    var html = '<table><thead><tr><th>Прибыль ₽/мес <span class="sm-cap">· окупаемость в мес.</span></th>' +
+      res.map(function(x){
+        return '<th>' + x.sc.name + '<br><span class="sm-cap">' + x.sc.perDay + ' кл./кресло · чек ' + fmt.format(x.sc.check) + ' ₽</span></th>';
+      }).join('') + '</tr></thead><tbody>';
+    MODELS.forEach(function(mod, mi){
+      html += '<tr' + (mi === currentModel ? ' style="font-weight:500;"' : '') + '><td>' + mod.short + '</td>';
+      res.forEach(function(x){
+        var m = x.models[mi];
+        var pb = m.profit > 0 ? (inv/m.profit).toFixed(0) : '—';
+        html += '<td class="num ' + (m.profit >= 0 ? 'pos' : 'neg') + (m.profit === maxProfit ? ' best' : '') + '">' +
+          money(m.profit) + '<div class="sm-cap">окуп. ' + pb + ' мес.</div></td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById('scenMini').innerHTML = html;
+  }
+
+  /* ---------------- generator buttons ---------------- */
+  function syncInputs(){
+    Object.keys(fieldEls).forEach(function(k){ fieldEls[k].value = state[k]; });
+  }
+  function setScenario(perDay, check){
+    state.perDay = perDay; state.check = check;
+    syncInputs(); save(); render();
+  }
+  var genDefs = [
+    { name:'🎲 Случайный', fn:function(){
+        var loC = Math.min(state.checkMin, state.checkMax), hiC = Math.max(state.checkMin, state.checkMax);
+        var loL = Math.min(state.loadMin, state.loadMax),  hiL = Math.max(state.loadMin, state.loadMax);
+        setScenario(Math.round((loL + Math.random()*(hiL-loL))*2)/2, Math.round((loC + Math.random()*(hiC-loC))/50)*50);
+      } },
+    { name:'Пессимистичный', fn:function(){ setScenario(Math.min(state.loadMin, state.loadMax), Math.min(state.checkMin, state.checkMax)); } },
+    { name:'Базовый', fn:function(){ setScenario(4, 1200); } },
+    { name:'Оптимистичный', fn:function(){ setScenario(Math.max(state.loadMin, state.loadMax), Math.max(state.checkMin, state.checkMax)); } }
+  ];
+  var genRow = document.getElementById('genRow');
+  genDefs.forEach(function(g){
+    var b = document.createElement('button');
+    b.className = 'kimi-button kimi-button--secondary';
+    b.style.fontSize = '13px';
+    b.textContent = g.name;
+    b.addEventListener('click', g.fn);
+    genRow.appendChild(b);
+  });
+
+  /* ---------------- Monte Carlo table ---------------- */
+  function renderMC(r){
+    var stats = monteCarlo(state);
+    var t = document.getElementById('mcTable');
+    function row(label, fn, cls){
+      var h = '<tr><td>' + label + '</td>';
+      stats.forEach(function(st, i){
+        h += '<td class="num ' + (cls ? cls(st, i) : '') + '">' + fn(st) + '</td>';
+      });
+      return h + '</tr>';
+    }
+    var html = '<thead><tr><th></th>' + MODELS.map(function(m){ return '<th>' + m.short + '</th>'; }).join('') + '</tr></thead><tbody>';
+    html += row('Средняя прибыль', function(st){ return money(st.mean) + ' ₽'; });
+    html += row('Медиана', function(st){ return money(st.median) + ' ₽'; });
+    html += row('5% худших случаев', function(st){ return money(st.p5) + ' ₽'; }, function(st){ return st.p5 < 0 ? 'neg' : ''; });
+    html += row('95% лучших случаев', function(st){ return money(st.p95) + ' ₽'; });
+    html += row('Вероятность убытка', function(st){ return pct(st.pLoss); }, function(st){ return st.pLoss > 0.1 ? 'neg' : 'pos'; });
+    html += row('Доля побед среди моделей', function(st){ return pct(st.winRate); });
+    html += '</tbody>';
+    t.innerHTML = html;
+
+    var best = 0;
+    stats.forEach(function(st, i){ if (st.mean > stats[best].mean) best = i; });
+    var safest = 0;
+    stats.forEach(function(st, i){ if (stats[i].pLoss < stats[safest].pLoss) safest = i; });
+    document.getElementById('mcNote').textContent =
+      'Самая прибыльная в среднем — «' + MODELS[best].short + '» (' + money(stats[best].mean) +
+      ' ₽), самая устойчивая к убыткам — «' + MODELS[safest].short + '» (риск убытка ' + pct(stats[safest].pLoss) + ').';
+
+    renderMCHist(stats);
+  }
+
+  /* ---------------- MC histogram ---------------- */
+  function renderMCHist(stats){
+    var svg = document.getElementById('mcHist');
+    svg.innerHTML = '';
+    var W = 560, H = 220, padL = 52, padB = 30, padT = 10;
+    var cw = W - padL - 8, ch = H - padT - padB;
+    var all = [];
+    stats.forEach(function(st){ all = all.concat(st.profits); });
+    all.sort(function(a,b){ return a-b; });
+    var lo = all[0], hi = all[all.length-1];
+    if (hi - lo < 1) hi = lo + 1;
+    var BINS = 24;
+    var binW = (hi - lo) / BINS;
+    var counts = stats.map(function(){ var c = []; for (var i=0;i<BINS;i++) c.push(0); return c; });
+    stats.forEach(function(st, mi){
+      st.profits.forEach(function(p){
+        var b = Math.min(BINS-1, Math.floor((p - lo) / binW));
+        counts[mi][b]++;
+      });
+    });
+    var maxC = 0;
+    counts.forEach(function(c){ c.forEach(function(x){ if (x>maxC) maxC=x; }); });
+    if (maxC <= 0) maxC = 1;
+
+    var colors = ['var(--kimi-chart-1)','var(--kimi-chart-2)','var(--kimi-chart-4)'];
+    function x(p){ return padL + (p - lo)/(hi - lo) * cw; }
+
+    for (var g = 0; g <= 4; g++){
+      var gy = padT + ch * g / 4;
+      el('line', { x1:padL, y1:gy, x2:W-8, y2:gy, stroke:'var(--kimi-color-border)', 'stroke-width': g===4?1:0.5 }, svg);
+      txt(svg, padL-6, gy+4, fmt.format(Math.round(maxC*(4-g)/4)), { 'text-anchor':'end', 'font-size':10, fill:'var(--kimi-color-text-quaternary)' });
+    }
+
+    var bw = cw / BINS;
+    counts.forEach(function(c, mi){
+      for (var i = 0; i < BINS; i++){
+        if (!c[i]) continue;
+        var bh = c[i]/maxC * ch;
+        el('rect', { x: padL + i*bw + mi*bw/3.2, y: padT + ch - bh, width: bw/3.4, height: bh,
+                     fill: colors[mi], opacity: mi===currentModel ? 0.95 : 0.4 }, svg);
+      }
+    });
+
+    /* zero line */
+    if (lo < 0 && hi > 0){
+      var zx = x(0);
+      el('line', { x1:zx, y1:padT, x2:zx, y2:padT+ch, stroke:'var(--kimi-color-text-quaternary)', 'stroke-width':1, 'stroke-dasharray':'4 3' }, svg);
+      txt(svg, zx, padT+ch+16, '0 ₽', { 'text-anchor':'middle', 'font-size':10, fill:'var(--kimi-color-text-quaternary)' });
+    }
+    txt(svg, padL, padT+ch+16, money(lo)+' ₽', { 'text-anchor':'start', 'font-size':10, fill:'var(--kimi-color-text-quaternary)' });
+    txt(svg, W-8, padT+ch+16, money(hi)+' ₽', { 'text-anchor':'end', 'font-size':10, fill:'var(--kimi-color-text-quaternary)' });
+
+    var lg = document.getElementById('mcHistLegend');
+    lg.innerHTML = MODELS.map(function(m, i){
+      return '<span><i style="background:' + colors[i] + '"></i>' + m.short + '</span>';
+    }).join('') + '<span style="color:var(--kimi-color-text-quaternary);">прогонов: 1 000</span>';
+  }
+
+  /* ---------------- benchmarks: Stary Oskol ---------------- */
+  var BENCH = [
+    ['Население города', '≈ 222 000'],
+    ['Барбершопов в городе', '22–39 (агрегаторы), сети: OldBoy, Big Bro, Cutheads'],
+    ['Насыщенность рынка', 'перенасыщен в 5–8 раз (норматив 1 на 50 тыс.)'],
+    ['Средний чек города', '1 000–1 400 ₽'],
+    ['Целевая аудитория', 'мужчины 25–45 лет, ~35 тыс. человек'],
+    ['Реально ходят в барбершопы', '~10% мужчин ≈ 10 тыс. человек'],
+    ['Ёмкость рынка', '≈ 10 млн ₽/мес на все точки'],
+    ['Доля на точку (из 30)', '≈ 330 тыс. ₽/мес — ловушка перенасыщения'],
+    ['Загрузка средней точки', '3–5 клиентов на кресло/день'],
+    ['Зарплатный ориентир барбера', '~85 тыс. ₽/мес'],
+    ['Возвращаемость (хорошая)', '20–25%']
+  ];
+  function renderBench(){
+    var t = document.getElementById('benchTable');
+    t.innerHTML = '<tbody>' + BENCH.map(function(b){
+      return '<tr><td>' + b[0] + '</td><td class="num" style="text-align:right;">' + b[1] + '</td></tr>';
+    }).join('') + '</tbody>';
+  }
+  renderBench();
+  document.getElementById('benchApply').addEventListener('click', function(){
+    setScenario(4, 1200);
+  });
+
+  /* ---------------- development scenarios (relative to current inputs) ---------------- */
+  function getScenarios(s){
+    return [
+      { name:'Пессимистичный', perDay: round1(s.perDay * 0.6), check: round50(s.check * 0.85),
+        desc:'загрузка −40%, чек −15% от текущих' },
+      { name:'Оптимальный', perDay: s.perDay, check: s.check,
+        desc:'текущие параметры слева' },
+      { name:'Позитивный', perDay: round1(s.perDay * 1.4), check: round50(s.check * 1.15),
+        desc:'загрузка +40%, чек +15% от текущих' }
+    ];
+    function round1(x){ return Math.round(x*2)/2; }
+    function round50(x){ return Math.round(x/50)*50; }
+  }
+  var SCENARIOS = getScenarios(state);
+  function renderScenarios(){
+    var res = SCENARIOS.map(function(sc){
+      var r = compute(Object.assign({}, state, { perDay: sc.perDay, check: sc.check }));
+      return { sc: sc, r: r };
+    });
+    var t = document.getElementById('scenTable');
+    var html = '<thead><tr><th></th>' + res.map(function(x){ return '<th>' + x.sc.name + '</th>'; }).join('') + '</tr></thead><tbody>';
+    function row(label, fn, fmtFn, hl){
+      var h = '<tr><td>' + label + '</td>';
+      var vals = res.map(fn);
+      var best = Math.max.apply(null, vals.map(function(v){ return typeof v === 'number' ? v : -Infinity; }));
+      res.forEach(function(x, i){
+        var v = vals[i];
+        var mark = hl && v === best && typeof v === 'number' ? ' best' : '';
+        h += '<td class="num' + mark + '">' + fmtFn(v) + '</td>';
+      });
+      return h + '</tr>';
+    }
+    html += row('Клиентов / загрузка', function(x){ return x.r.clients; }, function(v){ return fmt.format(Math.round(v)) + ' чел. / ' + x2load(v); }, false);
+    html += row('Выручка', function(x){ return x.r.rev; }, function(v){ return money(v) + ' ₽'; }, false);
+    MODELS.forEach(function(m, mi){
+      html += row('Прибыль — ' + m.short, function(x){ return x.r.models[mi].profit; },
+        function(v){ return money(v) + ' ₽'; }, true);
+    });
+    html += '</tbody>';
+    t.innerHTML = html;
+
+    function x2load(clients){
+      var perDay = Math.max(1, Math.min(state.chairs, state.masters)) * state.days;
+      return perDay > 0 ? (clients/perDay).toFixed(1).replace('.',',') : '—';
+    }
+
+    var msgs = [];
+    res.forEach(function(x){
+      var best = 0;
+      x.r.models.forEach(function(m, i){ if (m.profit > x.r.models[best].profit) best = i; });
+      msgs.push(x.sc.name + ': «' + MODELS[best].short + '» (' + money(x.r.models[best].profit) + ' ₽)');
+    });
+    document.getElementById('scenNote').textContent =
+      'Лучшая модель по сценариям — ' + msgs.join(' · ') +
+      '. Аренда даёт салону фикс + сервисный сбор: устойчива при низкой загрузке, но почти не растёт с оборотом; процент и гибрид отдают мастерам бо́льшую долю выручки и выигрывают только на высокой загрузке.';
+  }
+
+  /* ---------------- investments ---------------- */
+  function investmentParts(s){
+    return [
+      ['Проект и дизайн', s.designFee],
+      ['Ремонт ' + s.area + ' м²', s.area * s.renovPerM],
+      ['Оборудование ' + s.chairs + ' кресел', s.chairs * s.equipChair],
+      ['Мебель и ресепшн', s.furniture],
+      ['IT: касса, CRM, камеры', s.itCost],
+      ['Регистрация и запуск', s.investOther]
+    ];
+  }
+  function investment(s){
+    return investmentParts(s).reduce(function(a,p){ return a + p[1]; }, 0);
+  }
+  function loanPayment(s, loan){
+    if (loan <= 0 || s.loanMonths <= 0) return 0;
+    var r = s.loanRate / 100 / 12;
+    if (r <= 0) return loan / s.loanMonths;
+    return loan * r / (1 - Math.pow(1 + r, -s.loanMonths));
+  }
+  function renderInvest(r){
+    var parts = investmentParts(state);
+    var inv = parts.reduce(function(a,p){ return a + p[1]; }, 0);
+    var own = inv * state.signPct / 100;
+    var loan = inv - own;
+    var paym = loanPayment(state, loan);
+
+    /* stacked bar: funding */
+    var svg = document.getElementById('fundBar');
+    svg.innerHTML = '';
+    var W = 560, H = 66, padL = 0, padT = 20;
+    var cw = W - padL - 8;
+    if (inv > 0){
+      var x0 = padL;
+      var segs = [['Собственные', own, 'var(--kimi-chart-1)'], ['Кредит', loan, 'var(--kimi-chart-2)']];
+      segs.forEach(function(sg){
+        if (sg[1] <= 0) return;
+        var w = sg[1] / inv * cw;
+        el('rect', { x: x0, y: padT, width: Math.max(0, w-2), height: 22, rx: 4, fill: sg[2] }, svg);
+        if (w > 90){
+          txt(svg, x0 + w/2, padT + 15, sg[0] + ' ' + pct(sg[1]/inv), { 'text-anchor':'middle', 'font-size':11, fill:'#fff' });
+        }
+        x0 += w;
+      });
+    }
+    txt(svg, padL, 12, 'Распределение финансирования · итого ' + money(inv) + ' ₽', { 'font-size':12, fill:'var(--kimi-color-text-secondary)' });
+    txt(svg, padL, padT + 40, 'Собственные: ' + money(own) + ' ₽ · Кредит: ' + money(loan) + ' ₽' +
+        (paym > 0 ? ' · платёж ' + money(paym) + ' ₽/мес' : ''), { 'font-size':11, fill:'var(--kimi-color-text-tertiary)' });
+
+    /* breakdown bars */
+    var bsvg = document.getElementById('investBars');
+    bsvg.innerHTML = '';
+    var BW = 560, BH = 200, bpadL = 190, bpadT = 8, bch = BH - bpadT - 8;
+    var maxP = Math.max.apply(null, parts.map(function(p){ return p[1]; }).concat([1]));
+    var rowH = bch / parts.length;
+    var palette = ['var(--kimi-chart-1)','var(--kimi-chart-4)','var(--kimi-chart-3)','var(--kimi-chart-2)','var(--kimi-chart-5)','var(--kimi-color-warning)'];
+    parts.forEach(function(p, i){
+      var y = bpadT + i * rowH + rowH * 0.18;
+      var h = rowH * 0.64;
+      var w = p[1] / maxP * (BW - bpadL - 90);
+      txt(bsvg, bpadL - 8, y + h*0.75, p[0], { 'text-anchor':'end', 'font-size':11, fill:'var(--kimi-color-text-secondary)' });
+      el('rect', { x: bpadL, y: y, width: Math.max(2, w), height: h, rx: 3, fill: palette[i % palette.length] }, bsvg);
+      txt(bsvg, bpadL + Math.max(2, w) + 6, y + h*0.75, money(p[1]) + ' ₽ · ' + pct(inv > 0 ? p[1]/inv : 0),
+          { 'font-size':11, fill:'var(--kimi-color-text-tertiary)' });
+    });
+
+    /* note */
+    var m = r.models[currentModel];
+    var note = document.getElementById('investNote');
+    if (loan > 0 && paym > 0){
+      var profitAfter = m.profit - paym;
+      note.textContent = 'Платёж по кредиту ' + money(paym) + ' ₽/мес (' + state.loanRate + '% годовых, ' + state.loanMonths +
+        ' мес.). Прибыль модели «' + m.short + '» после платежа: ' + money(profitAfter) + ' ₽/мес' +
+        (profitAfter < 0 ? ' — кредитная нагрузка не покрывается, увеличьте долю собственных средств.' :
+        ', срок окупаемости собственных вложений ' + (own/profitAfter).toFixed(1).replace('.', ',') + ' мес.');
+    } else {
+      note.textContent = 'Финансирование полностью собственное. Окупаемость ' + money(inv) + ' ₽ при прибыли модели «' +
+        m.short + '» ' + money(m.profit) + ' ₽/мес: ' +
+        (m.profit > 0 ? (inv/m.profit).toFixed(1).replace('.', ',') + ' мес.' : 'не окупится — прибыль отрицательна.');
+    }
+  }
+  function renderPayback(r){
+    var inv = investment(state);
+    var m = r.models[currentModel];
+
+    var kEl = document.getElementById('investKpis');
+    kEl.innerHTML = '';
+    [
+      { lbl:'Вложения всего', val: money(inv) + ' ₽', hint: 'ремонт ' + money(state.area*state.renovPerM) + ' + оборудование ' + money(state.chairs*state.equipChair) + ' + прочее' },
+      { lbl:'Прибыль / мес (текущие)', val: money(m.profit) + ' ₽', cls: m.profit >= 0 ? 'pos' : 'neg', hint: 'модель: ' + m.short },
+      { lbl:'Окупаемость (текущие)', val: m.profit > 0 ? (inv/m.profit).toFixed(1).replace('.',',') + ' мес.' : '—',
+        cls: m.profit > 0 ? '' : 'neg', hint: m.profit > 0 ? '≈ ' + (inv/m.profit/12).toFixed(1).replace('.',',') + ' года' : 'прибыль ≤ 0' }
+    ].forEach(function(k){
+      var d = document.createElement('div');
+      d.className = 'kpi';
+      d.innerHTML = '<div class="lbl"></div><div class="val num ' + (k.cls||'') + '"></div><div class="hint"></div>';
+      d.children[0].textContent = k.lbl;
+      d.children[1].textContent = k.val;
+      d.children[2].textContent = k.hint;
+      kEl.appendChild(d);
+    });
+
+    /* table: models x scenarios */
+    var res = SCENARIOS.map(function(sc){
+      var rr = compute(Object.assign({}, state, { perDay: sc.perDay, check: sc.check }));
+      return { sc: sc, models: rr.models };
+    });
+    var t = document.getElementById('paybackTable');
+    var html = '<thead><tr><th>Окупаемость, мес.</th>' + res.map(function(x){ return '<th>' + x.sc.name + '</th>'; }).join('') + '</tr></thead><tbody>';
+    MODELS.forEach(function(mod, mi){
+      html += '<tr><td>' + mod.short + '</td>';
+      res.forEach(function(x){
+        var p = x.models[mi].profit;
+        var cell;
+        if (p > 0) {
+          var mo = inv / p;
+          cell = mo.toFixed(1).replace('.', ',');
+        } else {
+          cell = 'не окупится';
+        }
+        html += '<td class="num' + (p <= 0 ? ' neg' : '') + '">' + cell + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody>';
+    t.innerHTML = html;
+
+    /* best realistic note */
+    var opt = res[1].models;
+    var best = 0;
+    opt.forEach(function(mm, i){ if (mm.profit > opt[best].profit) best = i; });
+    document.getElementById('paybackNote').textContent =
+      'В оптимальном сценарии быстрее всего окупается «' + MODELS[best].short + '» — ' +
+      (opt[best].profit > 0 ? (inv/opt[best].profit).toFixed(1).replace('.', ',') + ' мес.' : 'прибыль недостаточна') +
+      ' при вложениях ' + money(inv) + ' ₽. Если срок больше 24 мес., рассмотрите снижение ставки аренды кресла или уменьшение площади.';
+
+    renderPayCurve(inv, m);
+  }
+
+  /* ---------------- payback curve ---------------- */
+  function renderPayCurve(inv, m){
+    document.getElementById('payCurveTitle').textContent = m.short.toLowerCase();
+    var svg = document.getElementById('payCurve');
+    svg.innerHTML = '';
+    var MONTHS = 24;
+    var profit = m.profit;
+    var pts = [];
+    for (var mo = 0; mo <= MONTHS; mo++){
+      pts.push({ x: mo, y: -inv + profit * mo });
+    }
+    var lo = Math.min(-inv, 0), hi = Math.max(profit * MONTHS - inv, 0);
+    if (hi - lo < 1) hi = lo + 1;
+    var W = 560, H = 230, padL = 62, padB = 28, padT = 12;
+    var cw = W - padL - 12, ch = H - padT - padB;
+    function X(mo){ return padL + mo / MONTHS * cw; }
+    function Y(v){ return padT + (hi - v) / (hi - lo) * ch; }
+
+    for (var g = 0; g <= 4; g++){
+      var gv = lo + (hi - lo) * g / 4;
+      var gy = Y(gv);
+      el('line', { x1: padL, y1: gy, x2: W-12, y2: gy, stroke: 'var(--kimi-color-border)', 'stroke-width': g===4?1:0.5 }, svg);
+      txt(svg, padL-6, gy+4, money(gv/1000)+'k', { 'text-anchor':'end', 'font-size':10, fill:'var(--kimi-color-text-quaternary)' });
+    }
+    for (var mx = 0; mx <= MONTHS; mx += 6){
+      txt(svg, X(mx), padT+ch+18, String(mx), { 'text-anchor':'middle', 'font-size':10, fill:'var(--kimi-color-text-quaternary)' });
+    }
+    txt(svg, padL + cw/2, padT+ch+28, 'месяцы', { 'text-anchor':'middle', 'font-size':10, fill:'var(--kimi-color-text-quaternary)' });
+
+    /* zero line */
+    if (lo < 0 && hi > 0){
+      el('line', { x1:padL, y1:Y(0), x2:W-12, y2:Y(0), stroke:'var(--kimi-color-text-quaternary)', 'stroke-width':1, 'stroke-dasharray':'4 3' }, svg);
+    }
+
+    /* area under curve */
+    var d = 'M' + X(0) + ',' + Y(pts[0].y);
+    pts.forEach(function(p){ d += ' L' + X(p.x) + ',' + Y(p.y); });
+    d += ' L' + X(MONTHS) + ',' + Y(0) + ' L' + X(0) + ',' + Y(0) + ' Z';
+    el('path', { d: d, fill: 'var(--kimi-chart-1)', opacity: 0.12 }, svg);
+
+    var line = 'M' + X(pts[0].x) + ',' + Y(pts[0].y);
+    pts.forEach(function(p){ line += ' L' + X(p.x) + ',' + Y(p.y); });
+    el('path', { d: line, fill: 'none', stroke: 'var(--kimi-chart-1)', 'stroke-width': 2 }, svg);
+
+    /* break-even marker */
+    var beMonth = profit > 0 ? inv / profit : null;
+    var legend = document.getElementById('payCurveLegend');
+    if (beMonth !== null && beMonth <= MONTHS){
+      var bx = X(beMonth), by = Y(0);
+      el('circle', { cx: bx, cy: by, r: 4, fill: 'var(--kimi-color-positive)' }, svg);
+      el('line', { x1: bx, y1: by, x2: bx, y2: padT+ch, stroke: 'var(--kimi-color-positive)', 'stroke-width':1, 'stroke-dasharray':'3 3' }, svg);
+      txt(svg, Math.min(bx + 6, W-70), padT+12, 'окупится на ' + beMonth.toFixed(1).replace('.', ',') + ' мес.',
+          { 'font-size':11, fill:'var(--kimi-color-positive)' });
+      legend.innerHTML = '<span><i style="background:var(--kimi-chart-1)"></i>Накопленная прибыль минус вложения</span>' +
+                         '<span><i style="background:var(--kimi-color-positive)"></i>Точка окупаемости: ' + beMonth.toFixed(1).replace('.', ',') + ' мес.</span>';
+    } else if (beMonth !== null){
+      el('circle', { cx: X(MONTHS), cy: Y(pts[MONTHS].y), r: 4, fill: 'var(--kimi-chart-1)' }, svg);
+      txt(svg, X(MONTHS)-6, Y(pts[MONTHS].y)-8, money(pts[MONTHS].y) + ' ₽', { 'text-anchor':'end', 'font-size':11, fill:'var(--kimi-color-text-secondary)' });
+      legend.innerHTML = '<span><i style="background:var(--kimi-chart-1)"></i>Накопленный результат за 24 мес.: ' + money(pts[MONTHS].y) + ' ₽ (окупаемость за пределами графика — ' + beMonth.toFixed(1).replace('.', ',') + ' мес.)</span>';
+    } else {
+      el('circle', { cx: X(MONTHS), cy: Y(pts[MONTHS].y), r: 4, fill: 'var(--kimi-color-danger)' }, svg);
+      legend.innerHTML = '<span><i style="background:var(--kimi-color-danger)"></i>Прибыль ≤ 0 — кривая не выходит в плюс</span>';
+    }
+  }
+
+  /* ---------------- staff & earnings ---------------- */
+  function renderStaff(r){
+    var sf = SHIFT_FACTOR[state.shift] != null ? SHIFT_FACTOR[state.shift] : 0.5;
+    var daysWorked = Math.round(state.days * sf);
+    var onDuty = Math.floor(state.masters * sf);
+    var perMasterGross = state.perDay * state.check * daysWorked;
+
+    var incRent = perMasterGross - state.chairRent - perMasterGross * state.servPct/100;
+    var incPct  = perMasterGross * state.pctRate/100;
+    var incHyb  = state.idleRate * daysWorked + perMasterGross * state.hybPct/100;
+    var npd = 0.04;
+    var adminInc = state.adminSal + r.rev * state.adminPct/100 / Math.max(1, state.admins);
+    var mgrBonus = Math.max(0, r.models[currentModel].profit) * state.mgrPct/100;
+    var mgrInc = state.mgrSal + mgrBonus;
+    var isSenior = state.seniorCnt > 0;
+    /* эффективная ставка аренды: платежи салону / выработка */
+    var effRate = perMasterGross > 0
+      ? (state.chairRent + perMasterGross * state.servPct/100) / perMasterGross * 100
+      : 0;
+    function rateCell(rate){
+      var cls, verdict;
+      if (rate < 15){ cls = 'neg'; verdict = 'низкая — салон теряет'; }
+      else if (rate <= 28){ cls = 'pos'; verdict = 'рыночная'; }
+      else { cls = 'neg'; verdict = 'высокая — мастер уйдёт'; }
+      return '<td class="num ' + cls + '" title="' + verdict + '">' + rate.toFixed(1).replace('.', ',') + '%</td>';
+    }
+
+    var t = document.getElementById('staffTable');
+    function moneyCell(v){
+      var cls = v >= 0 ? 'pos' : 'neg';
+      return '<td class="num ' + cls + '">' + money(v) + ' ₽</td>';
+    }
+    var html = '<thead><tr><th>Должность</th><th>Чел.</th><th>График</th><th>Смен в мес.</th><th>Генерация, ₽/мес</th><th>Ставка аренды, % выработки</th><th>Аренда, ₽/мес</th><th>Процент, ₽/мес</th><th>Гибрид, ₽/мес</th></tr></thead><tbody>';
+    html += '<tr><td>Мастер-барбер</td><td class="num">' + state.masters + '</td><td>' + state.shift + ' · ' + state.openH + ':00–' + state.closeH + ':00</td>' +
+      '<td class="num">' + daysWorked + '</td><td class="num">' + money(perMasterGross) + ' ₽</td>' +
+      rateCell(effRate) +
+      moneyCell(incRent) + moneyCell(incPct) + moneyCell(incHyb) + '</tr>';
+    if (isSenior){
+      html += '<tr><td>— старший мастер</td><td class="num">' + state.seniorCnt + '</td><td>' + state.shift + ' · ' + state.openH + ':00–' + state.closeH + ':00</td>' +
+        '<td class="num">' + daysWorked + '</td><td class="num">' + money(perMasterGross) + ' ₽</td>' +
+        rateCell(effRate) +
+        moneyCell(incRent + state.seniorBonus) + moneyCell(incPct + state.seniorBonus) + moneyCell(incHyb + state.seniorBonus) + '</tr>';
+    }
+    html += '<tr><td>Администратор</td><td class="num">' + state.admins + '</td><td>' + state.shift + ' · ' + state.openH + ':00–' + state.closeH + ':00</td>' +
+      '<td class="num">' + daysWorked + '</td><td class="num">—</td><td class="num">—</td>' +
+      '<td class="num" colspan="3">' + money(adminInc) + ' ₽ (оклад ' + money(state.adminSal) + ' + бонус ' + state.adminPct + '%)</td></tr>';
+    html += '<tr><td>Управляющий</td><td class="num">1</td><td>постоянно</td>' +
+      '<td class="num">' + state.days + '</td><td class="num">—</td><td class="num">—</td>' +
+      '<td class="num" colspan="3">' + money(mgrInc) + ' ₽ (оклад ' + money(state.mgrSal) + ' + ' + state.mgrPct + '% от прибыли)</td></tr>';
+    html += '</tbody>';
+    t.innerHTML = html;
+
+    var bestInc = Math.max(incRent, incPct, incHyb);
+    var bestName = bestInc === incRent ? 'аренда' : bestInc === incPct ? 'процент' : 'гибрид';
+    var rateNote = effRate < 15 ? 'низкая — салон недозарабатывает на кресле'
+      : effRate <= 28 ? 'рыночный коридор 15–28% — баланс мастера и салона'
+      : 'высокая — мастеру невыгодно, риск ухода';
+    document.getElementById('staffNote').textContent =
+      'Эффективная ставка аренды ' + effRate.toFixed(1) + '% от выработки (' + rateNote + '). ' +
+      'Мастеру выгоднее всего модель «' + bestName + '»: ' + money(bestInc) + ' ₽/мес на руки до налога самозанятого (НПД 4% — минус ' +
+      money(bestInc*npd) + ' ₽). На смене одновременно ' + onDuty + ' мастеров. Если ставка выше ~28%, мастер уйдёт — баланс держит размер аренды и сервисного сбора.';
+  }
+
+  /* ---------------- SVG helpers ---------------- */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent){
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, str, attrs){
+    var t = el('text', Object.assign({ x:x, y:y, 'font-size':11, fill:'var(--kimi-color-text-secondary)' }, attrs||{}), parent);
+    t.textContent = str;
+    return t;
+  }
+
+  /* ---------------- render ---------------- */
+  function render(){
+    SCENARIOS = getScenarios(state);
+    var r = compute(state);
+    var m = r.models[currentModel];
+
+    /* capacity warning */
+    var hours = Math.max(0, state.closeH - state.openH);
+    var warn = document.getElementById('warnLine');
+    if (state.perDay > hours){
+      warn.style.display = 'block';
+      warn.textContent = '⚠ Загрузка ' + state.perDay + ' кли./кресло превышает вместимость: за ' + hours +
+        ' ч работы (' + state.openH + ':00–' + state.closeH + ':00) успеет максимум ' + hours +
+        ' клиентов. Расчёт ведётся по вместимости ' + hours + '.';
+    } else {
+      warn.style.display = 'none';
+    }
+
+    renderModelCards(r);
+    document.getElementById('modelNote').textContent = MODELS[currentModel].desc;
+
+    /* KPIs */
+    var kpis = [
+      { lbl:'Выручка в месяц', val: money(r.rev) + ' ₽', hint: fmt.format(Math.round(r.clients)) + ' клиентов' },
+      { lbl:'Расходы всего', val: money(m.total) + ' ₽', hint: 'вкл. налоги ' + money(m.tax) + ' ₽' },
+      { lbl:'Прибыль салона', val: money(m.profit) + ' ₽', cls: m.profit >= 0 ? 'pos' : 'neg', hint: 'модель: ' + m.short },
+      { lbl:'Маржинальность', val: pct(m.margin), cls: m.margin >= 0 ? 'pos' : 'neg', hint: 'доля прибыли в выручке' },
+      { lbl:'Точка безубыточности', val: isFinite(m.beDays) ? m.beDays.toFixed(1).replace('.',',') + ' дн.' : '—', hint: isFinite(m.beClients) ? fmt.format(Math.ceil(m.beClients)) + ' клиентов/мес' : 'недостижима' }
+    ];
+    var kEl = document.getElementById('kpis');
+    kEl.innerHTML = '';
+    kpis.forEach(function(k){
+      var d = document.createElement('div');
+      d.className = 'kpi';
+      d.innerHTML = '<div class="lbl"></div><div class="val num ' + (k.cls||'') + '"></div><div class="hint"></div>';
+      d.children[0].textContent = k.lbl;
+      d.children[1].textContent = k.val;
+      d.children[2].textContent = k.hint;
+      kEl.appendChild(d);
+    });
+
+    renderBars(r);
+    renderDonut(m);
+    renderTable(r);
+    renderMC(r);
+    renderScenarios();
+    renderInvest(r);
+    renderPayback(r);
+    renderStaff(r);
+  }
+
+  /* ---------------- bars chart ---------------- */
+  function renderBars(r){
+    var svg = document.getElementById('barsChart');
+    svg.innerHTML = '';
+    var W = 560, H = 210, padL = 56, padB = 42, padT = 12;
+    var cw = W - padL - 8, ch = H - padT - padB;
+    var maxV = 0;
+    r.models.forEach(function(m){
+      maxV = Math.max(maxV, r.rev, m.total, Math.abs(m.profit));
+    });
+    if (maxV <= 0) maxV = 1;
+    function y(v){ return padT + ch - (v / maxV) * ch; }
+
+    /* gridlines */
+    for (var i = 0; i <= 4; i++){
+      var gy = padT + ch * i / 4;
+      el('line', { x1:padL, y1:gy, x2:W-8, y2:gy, stroke:'var(--kimi-color-border)', 'stroke-width': i===4 ? 1 : 0.5 }, svg);
+      txt(svg, padL-6, gy+4, fmt.format(Math.round(maxV*(4-i)/4/1000)) + 'k', { 'text-anchor':'end', 'font-size':10, fill:'var(--kimi-color-text-quaternary)' });
+    }
+
+    var colors = { rev:'var(--kimi-chart-1)', cost:'var(--kimi-chart-5)', profit:'var(--kimi-chart-4)' };
+    var groups = r.models.length;
+    var gw = cw / groups;
+    var bw = Math.min(38, gw/3.6);
+
+    r.models.forEach(function(m, gi){
+      var cx = padL + gw * gi + gw/2;
+      var xs = [cx - bw - 4, cx, cx + bw + 4];
+      var vals = [r.rev, m.total, m.profit];
+      var keys = ['rev','cost','profit'];
+      vals.forEach(function(v, vi){
+        var bh = Math.abs(v)/maxV*ch;
+        var by = v >= 0 ? y(v) : padT + ch;
+        el('rect', { x: xs[vi]-bw/2, y: v>=0 ? by : padT+ch, width: bw, height: bh, rx: 3,
+                     fill: vi===2 && v<0 ? 'var(--kimi-chart-2)' : colors[keys[vi]], opacity: gi===currentModel?1:0.35 }, svg);
+        txt(svg, xs[vi], v>=0 ? y(v)-4 : padT+ch+bh+12, (v<0?'−':'')+fmt.format(Math.round(Math.abs(v)/1000))+'k',
+            { 'text-anchor':'middle', 'font-size':10, fill: gi===currentModel?'var(--kimi-color-text-secondary)':'var(--kimi-color-text-quaternary)' });
+      });
+      txt(svg, cx, H-22, m.short, { 'text-anchor':'middle', 'font-size':12,
+          fill: gi===currentModel ? 'var(--kimi-color-text-primary)' : 'var(--kimi-color-text-tertiary)', 'font-weight': gi===currentModel?500:400 });
+      txt(svg, cx, H-8, money(m.profit)+' ₽', { 'text-anchor':'middle', 'font-size':10,
+          fill: m.profit>=0 ? 'var(--kimi-color-positive)' : 'var(--kimi-color-danger)', opacity: gi===currentModel?1:0.5 });
+    });
+
+    var lg = document.getElementById('barsLegend');
+    lg.innerHTML = '<span><i style="background:var(--kimi-chart-1)"></i>Выручка</span>' +
+                   '<span><i style="background:var(--kimi-chart-5)"></i>Расходы</span>' +
+                   '<span><i style="background:var(--kimi-chart-4)"></i>Прибыль</span>' +
+                   '<span><i style="background:var(--kimi-chart-2)"></i>Убыток</span>';
+  }
+
+  /* ---------------- donut ---------------- */
+  function renderDonut(m){
+    document.getElementById('donutTitle').textContent = m.short.toLowerCase();
+    var svg = document.getElementById('donut');
+    svg.innerHTML = '';
+    var cx = 85, cy = 85, R = 64, ri = 40;
+    var total = m.parts.reduce(function(a,p){ return a + Math.max(0, p[1]); }, 0);
+    var palette = ['var(--kimi-chart-1)','var(--kimi-chart-2)','var(--kimi-chart-3)','var(--kimi-chart-4)','var(--kimi-chart-5)','var(--kimi-color-warning)','var(--kimi-color-danger)','var(--kimi-color-positive)'];
+    var a0 = -Math.PI/2;
+    m.parts.forEach(function(p, i){
+      var v = Math.max(0, p[1]);
+      if (total <= 0 || v <= 0) return;
+      var a1 = a0 + v/total * Math.PI*2;
+      var large = (a1-a0) > Math.PI ? 1 : 0;
+      var x0 = cx + R*Math.cos(a0), y0 = cy + R*Math.sin(a0);
+      var x1 = cx + R*Math.cos(a1), y1 = cy + R*Math.sin(a1);
+      var xi1 = cx + ri*Math.cos(a1), yi1 = cy + ri*Math.sin(a1);
+      var xi0 = cx + ri*Math.cos(a0), yi0 = cy + ri*Math.sin(a0);
+      el('path', { d: 'M'+x0+','+y0+' A'+R+','+R+' 0 '+large+' 1 '+x1+','+y1+' L'+xi1+','+yi1+' A'+ri+','+ri+' 0 '+large+' 0 '+xi0+','+yi0+' Z',
+                   fill: palette[i%palette.length], 'stroke-width':0 }, svg);
+      a0 = a1 + 0.02;
+    });
+    var t = txt(svg, cx, cy-4, money(m.total), { 'text-anchor':'middle', 'font-size':16, 'font-weight':500, fill:'var(--kimi-color-text-primary)' });
+    txt(svg, cx, cy+14, '₽/мес', { 'text-anchor':'middle', 'font-size':10, fill:'var(--kimi-color-text-tertiary)' });
+
+    var lg = document.getElementById('donutLegend');
+    lg.innerHTML = '';
+    m.parts.forEach(function(p, i){
+      var share = total > 0 ? p[1]/total : 0;
+      var s = document.createElement('span');
+      s.innerHTML = '<i style="background:' + palette[i%palette.length] + '"></i>' + p[0] +
+        ' — <span class="num">' + money(p[1]) + ' ₽</span> (' + pct(share) + ')';
+      lg.appendChild(s);
+    });
+  }
+
+  /* ---------------- comparison table ---------------- */
+  function renderTable(r){
+    var rows = [
+      ['Выручка', function(m){ return r.rev; }, false],
+      ['ФОТ мастеров', function(m){ return m.staff; }, false],
+      ['Администраторы', function(m){ return m.admin; }, false],
+      ['Управляющий (оклад + % от прибыли)', function(m){ return m.mgr; }, false],
+      ['Надбавки старшим мастерам', function(m){ return state.seniorCnt * state.seniorBonus; }, false],
+      ['Расходники', function(m){ return m.cons; }, false],
+      ['Аренда помещения', function(m){ return m.rent; }, false],
+      ['Коммунальные', function(m){ return m.utilities; }, false],
+      ['Обслуживание помещения', function(m){ return m.maint; }, false],
+      ['Маркетинг', function(m){ return m.marketing; }, false],
+      ['Прочее', function(m){ return m.other; }, false],
+      ['Налоги', function(m){ return m.tax; }, false],
+      ['Итого расходов', function(m){ return m.total; }, true],
+      ['Прибыль', function(m){ return m.profit; }, true],
+      ['Маржа', function(m){ return m.margin; }, 'pct'],
+      ['Точка безубыточности, клиентов/мес', function(m){ return m.beClients; }, 'round']
+    ];
+    var bestIdx = 0;
+    r.models.forEach(function(m, i){ if (m.profit > r.models[bestIdx].profit) bestIdx = i; });
+
+    var t = document.getElementById('cmpTable');
+    var html = '<thead><tr><th></th>' + r.models.map(function(m,i){
+      return '<th>' + m.name + (i===bestIdx ? ' · лучшая' : '') + '</th>';
+    }).join('') + '</tr></thead><tbody>';
+
+    rows.forEach(function(row){
+      var isTot = row[2] === true;
+      html += '<tr' + (isTot ? ' class="tot"' : '') + '><td>' + row[0] + '</td>';
+      r.models.forEach(function(m, i){
+        var v = row[1](m);
+        var cls = '';
+        var disp;
+        if (row[2] === 'pct') disp = pct(v);
+        else if (row[2] === 'round') disp = isFinite(v) ? fmt.format(Math.ceil(v)) : '—';
+        else disp = money(v);
+        if (row[0] === 'Прибыль') cls = v >= 0 ? 'pos' : 'neg';
+        html += '<td class="num ' + cls + (i===bestIdx && (row[0]==='Прибыль'||row[0]==='Маржа') ? ' best' : '') + '">' + disp + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody>';
+    t.innerHTML = html;
+
+    var bm = r.models[bestIdx];
+    document.getElementById('cmpNote').textContent =
+      'При текущих параметрах выгоднее всего модель «' + bm.name + '»: прибыль ' + money(bm.profit) +
+      ' ₽/мес. Разница с худшей моделью — ' + money(Math.abs(bm.profit - r.models.reduce(function(a,x){return x.profit<a.profit?x:a;}).profit)) + ' ₽/мес.';
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
